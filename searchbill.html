@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<script src="./jspdf.umd.min.js"></script>
+<script src="./html2canvas.min.js"></script>
+<script src="./qrcode.min.js"></script>
+<title>Jan Aushadhi</title>
+<style>
+  @page { size: A5 landscape; margin: 10mm; } /* landscape = more width */
+  body { font-family:"Segoe UI",Roboto,Arial,sans-serif; background:#f2f4f7; margin:20px; color:#222; }
+  .page { width:100%; max-width:1050px; margin:0 auto; background:#fff; padding:16px; box-shadow:0 6px 18px rgba(0,0,0,0.08); }
+  
+  header { display:flex; gap:12px; align-items:flex-start; }
+  .shop { flex:1; }
+  .shop h1 { margin:0; font-size:22px; color:#0a5f5a; }
+  .shop p { margin:2px 0; font-size:13px; color:#555; }
+  .invoice-info { text-align:right; width:280px; font-size:14px; margin-right: 20px; }
+  .autocomplete-list {
+  position: absolute;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+  z-index: 1000;
+  width: calc(100% - 16px);
+}
+
+.autocomplete-item {
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.autocomplete-item:hover {
+  background: #f0f0f0;
+}
+
+  
+  hr.sep { border:none; border-top:1px dashed #ccc; margin:10px 0; }
+  
+  .meta { display:flex; gap:12px; margin-top:8px; }
+  .meta label { display:block; font-size:13px; color:#666; margin-bottom:4px; }
+  .meta input { width:100%; padding:6px 8px; border:1px solid #d1d5db; border-radius:4px; font-size:14px; }
+  
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:14px; table-layout:fixed; }
+  th, td { border:1px solid #e6eef2; padding:8px; vertical-align:middle; word-wrap:break-word; }
+  thead th { background:#f7fafc; font-weight:600; color:#111; }
+  
+  th:nth-child(1){width:40px;}
+  th:nth-child(2){width:420px;}  /* product name full width */
+  th:nth-child(3){width:100px;}
+  th:nth-child(4){width:110px;}
+  th:nth-child(5){width:120px;}
+  th:nth-child(6){width:70px;}
+  
+  input.cell, textarea.cell { width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid #d6dce1; border-radius:4px; font-size:14px; }
+  textarea.cell { resize:vertical; min-height:40px; }
+  .right { text-align:right; }
+  
+  tfoot td { font-weight:700; background:#fcfdff; }
+  
+  .actions { margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .btn { padding:8px 12px; border-radius:6px; border:none; cursor:pointer; background:#0a5f5a; color:#fff; font-weight:600; }
+  .btn.secondary { background:#374151; }
+  .delete-btn { background:#dc3545; border:none; color:white; padding:6px 10px; border-radius:6px; cursor:pointer; }
+  .muted { color:#666; font-size:13px; }
+  
+  @media print {
+  /* 🔹 Reset */
+  * {
+    box-shadow: none !important;
+  }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  @page {
+    size: A5 landscape;
+    margin: 5mm; /* safe margin for full fit */
+  }
+
+  /* 🔹 Main page container */
+  .page {
+    width: 100% !important;
+    max-width: 1050px !important;
+    margin: 0 auto !important;
+    padding: 0 5mm !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  /* 🔹 Hide controls / inputs */
+  .actions, .actionss, .btn, input.cell, textarea.cell, .quickbar {
+    display: none !important;
+  }
+
+  /* 🔹 Header & text */
+  header, .shop, .invoice-info, .meta, label, #patientName {
+    color: #000 !important;
+    font-weight: 700 !important;
+  }
+
+
+  
+
+/* 🟩 DARK GRID LINES (rows + columns) */
+table, thead, tbody, tr, th, td {
+  border: 1.5px solid #000 !important;   /* Thicker, solid black grid lines */
+  border-collapse: collapse !important;  /* Removes gaps */
+}
+
+/* 🟩 Stronger top + bottom borders for readability */
+thead th {
+  border-bottom: 2px solid #000 !important;
+  background: #f0f0f0 !important; /* Optional light gray header for clarity */
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+tbody tr td {
+  border-top: 1.2px solid #000 !important;
+  border-bottom: 1.2px solid #000 !important;
+}
+
+/* 🟩 Ensures all text prints dark */
+body, table, th, td {
+  color: #000 !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+
+
+
+  /* 🔹 QR Section styling */
+  #qrSection {
+    page-break-inside: avoid !important;
+    text-align: center !important;
+    margin-top: 8px !important;
+  }
+
+  #qrContainer {
+    display: inline-flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 1px solid #000 !important;
+    border-radius: 4px !important;
+    padding: 6px 12px !important;
+    background: #fff !important;
+  }
+
+  #qrCode {
+    display: block !important;
+
+    height: auto;
+    width: auto;
+  }
+
+  .qrText {
+    font-size: 12px !important;
+    color: rgb(34, 13, 13)34, 13, 1320, 8, 8 !important;
+    margin-top: 4px !important;
+  }
+
+  /* 🔹 Prevent blank extra page */
+  .page {
+    page-break-after: avoid !important;
+  }
+
+  /* 🔹 Adjuast for A5 overflow */
+  /* 🔹 Adjust for A5 overflow — removed scaling to allow page breaks */
+body {
+  transform: none !important;
+}
+
+}
+
+
+#qrContainer {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #000;
+  border-radius: 6px;
+  padding: 10px 20px;
+  background: #fff;
+}
+
+#qrCode {
+  height: auto;
+  width:auto;
+  margin: 0 auto;
+  
+}
+
+.qrText {
+  font-size: 13px;
+  margin-top: 6px;
+  color: #000;
+}
+
+
+
+
+
+</style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="shop">
+        <h1 style="font-size: 30px;">💊 Jan Aushadhi Kendra</h1>
+        <p style="font-size: 18px;">Shop No: 5/1, Shree Jee Tower,near Canara Bank,Bda Road</p>
+        <p style="font-size: 18px;">Awadhpuri, Bhopal Contact: +91-9425301768</p>
+        <p class="muted">ORIGINAL</p>
+      </div>
+      <div class="invoice-info">
+        <div><strong>Patient Invoice</strong></div>
+        <div>Invoice No: <span id="invoiceNo"></span></div>
+        <div>Date: <span id="invoiceDate"></span></div>
+      </div>
+    </header>
+
+    <hr class="sep">
+
+  
+
+    <div class="meta" >
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <label>Patient Name</label>
+        <input id="patientName" type="text" placeholder="Patient Name" required />
+        <label>Phone Number</label>
+        <input id="phone" type="text" placeholder="Phone Number" required />
+      </div>
+      
+    </div>
+
+   <table>
+  <thead>
+    <tr>
+      <th>Sr</th>
+      <th>Product (Drug Code / Full Name)</th>
+      <th class="right">Qty (Strip)</th>
+      <th class="right">MRP (₹/Strip)</th>
+      <th class="right">Amount (₹)</th>
+      <th class="actionss">Action</th>
+    </tr>
+  </thead>
+
+  <tbody id="itemsBody"></tbody>
+
+  <!-- QR CODE ROW (centered, no div, no tfoot) -->
+   <!-- ✅ QR CODE ROW (centered across full table, no div, no tfoot) -->
+  
+
+
+  <!-- TOTALS ROWS -->
+  <tr>
+    <td colspan="4" class="right">Gross Total</td>
+    <td id="grossTotal" class="right">0.00</td>
+    <td></td>
+  </tr>
+  <tr>
+    <td colspan="4" class="right">Round Off</td>
+    <td id="roundOff" class="right">0.00</td>
+    <td></td>
+  </tr>
+  <tr>
+    <td colspan="4" class="right">Net Amount</td>
+    <td id="netAmount" class="right">0.00</td>
+    <td></td>
+  </tr>
+
+  
+</table>
+<div id="qrSection">
+  <div id="qrContainer">
+    <div id="qrCode"></div>
+    <div class="qrText">Scan to Pay via UPI</div>
+  </div>
+</div>
+
+    <div style="margin-top:18px; display:flex; justify-content:space-between;">
+      <div style="font-size:13px; color:#666"><br><br></div>
+      <div style="text-align:right; font-size:12px; color:#666"></div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        let saved = localStorage.getItem("selectedInvoice");
+    
+        if (!saved) {
+            console.warn("No invoice data found");
+            return;
+        }
+    
+        let bill = JSON.parse(saved);
+    
+        // Fill header fields
+        document.getElementById("invoiceNo").innerText = bill.invoice.invoice_no;
+        document.getElementById("invoiceDate").innerText = bill.invoice.date;
+        document.getElementById("patientName").value = bill.invoice.patient;
+        document.getElementById("phone").value = bill.invoice.phone ?? "";
+    
+        // Load items
+        let items = bill.invoice.items;
+        if (typeof items === "string") {
+            items = JSON.parse(items);
+        }
+    
+        itemsBody.innerHTML = ""; // Clear table
+    
+        items.forEach(item => {
+            let row = addRow({
+                DrugCode: item.drugcode,
+                Name: item.name,
+                Price: item.price
+            });
+    
+            row.querySelector(".qty").value = item.qty;
+            computeRow(row);
+        });
+    
+        computeTotals();  
+    });
+    </script>
+    
+    
+
+<script>
+
+  
+
+  function generatePaymentQR(amount) {
+  const qrDiv = document.getElementById("qrCode");
+  if (!qrDiv) return;
+
+  qrDiv.innerHTML = ""; // clear previous QR
+
+  const upiID = "9425301768@ybl"; // 🔁 replace with your actual UPI ID
+  const name = "Jan Aushadhi Kendra";
+  const note = "Medicine Bill Payment";
+
+  const upiURL = `upi://pay?pa=${upiID}&pn=${encodeURIComponent(name)}&am=${amount.toFixed(
+    2
+  )}&cu=INR&tn=${encodeURIComponent(note)}`;
+
+  // Generate new QR
+  new QRCode(qrDiv, {
+    text: upiURL,
+    width: 130,
+    height: 130,
+  });
+}
+
+
+const tabletsPerStrip = 1;
+let medicines = [];
+const itemsBody = document.getElementById('itemsBody');
+
+document.getElementById('invoiceNo').innerText = 'INV' + Date.now().toString().slice(-8);
+document.getElementById('invoiceDate').innerText = new Date().toLocaleDateString();
+
+fetch('medicines.json')
+  .then(r => r.json())
+  .then(data => medicines = data.map(m => ({
+    DrugCode: String(m.DrugCode ?? '').trim(),
+    Name: m.Name ?? '',
+    Price: parseFloat(m.Price ?? 0)
+  })))
+  .catch(()=> medicines=[]);
+
+function money(v){ return (isNaN(v)?'0.00':parseFloat(v).toFixed(2)); }
+
+function addEmptyRow(){ addRow({}); }
+
+function addRow(medData) {
+  const idx = itemsBody.children.length + 1;
+  const tr = document.createElement('tr');
+  tr.style.position = "relative"; // for positioning dropdown
+  tr.innerHTML = `
+    <td class="muted">${idx}</td>
+    <td style="position: relative;">
+      <input class="cell drugCode" placeholder="DrugCode"/>
+      <textarea class="cell productName" placeholder="Full Medicine Name"></textarea>
+      <div class="autocomplete-list" style="display:none;"></div>
+    </td>
+    <td><input class="cell qty right" value="1" type="number" min="1"/></td>
+    <td><input class="cell price right" type="number" min="0" step="0.01"/></td>
+    <td class="right amountCell">0.00</td>
+    <td><button class="delete-btn">🗑</button></td>
+  `;
+  itemsBody.appendChild(tr);
+
+  // Attach event listeners to inputs
+  const drugInput = tr.querySelector('.drugCode');
+  const nameInput = tr.querySelector('.productName');
+  const qtyInput = tr.querySelector('.qty');
+  const priceInput = tr.querySelector('.price');
+  const delBtn = tr.querySelector('.delete-btn');
+  const listBox = tr.querySelector('.autocomplete-list');
+
+  if (medData.DrugCode) drugInput.value = medData.DrugCode;
+  if (medData.Name) nameInput.value = medData.Name;
+  if (medData.Price) priceInput.value = medData.Price;
+
+  [qtyInput, priceInput].forEach(el => el.addEventListener('input', () => computeRow(tr)));
+
+  function showSuggestions(query) {
+    const q = query.toLowerCase().trim();
+    if (!q) {
+      listBox.style.display = 'none';
+      return;
+    }
+    const matches = medicines.filter(m =>
+      m.DrugCode.toLowerCase().startsWith(q) ||
+      m.Name.toLowerCase().startsWith(q)
+    ).slice(0, 10);
+
+    if (matches.length === 0) {
+      listBox.style.display = 'none';
+      return;
+    }
+
+    listBox.innerHTML = '';
+    matches.forEach(m => {
+      const div = document.createElement('div');
+      div.className = 'autocomplete-item';
+      div.textContent = `${m.DrugCode} — ${m.Name}`;
+      div.onclick = () => {
+        drugInput.value = m.DrugCode;
+        nameInput.value = m.Name;
+        priceInput.value = m.Price;
+        listBox.style.display = 'none';
+        computeRow(tr);
+      };
+      listBox.appendChild(div);
+    });
+    listBox.style.display = 'block';
+  }
+
+  drugInput.addEventListener('input', e => showSuggestions(e.target.value));
+  nameInput.addEventListener('input', e => showSuggestions(e.target.value));
+
+  // hide dropdown when clicking outside
+  document.addEventListener('click', e => {
+    if (!tr.contains(e.target)) listBox.style.display = 'none';
+  });
+
+  delBtn.addEventListener('click', () => {
+    tr.remove();
+    renumber();
+    computeTotals();
+  });
+
+  computeRow(tr);
+
+  return tr; // <-- Return the created <tr> element
+}
+
+
+function computeRow(tr){
+  const qty=parseFloat(tr.querySelector('.qty').value||0);
+  const stripPrice=parseFloat(tr.querySelector('.price').value||0);
+  const perTablet=stripPrice/tabletsPerStrip;
+  const amt=qty*perTablet;
+  tr.querySelector('.amountCell').innerText=money(amt);
+  tr.dataset.rowAmount=amt;
+  computeTotals();
+}
+
+function computeTotals(){
+  let gross = 0;
+  document.querySelectorAll('#itemsBody tr').forEach(tr => gross += parseFloat(tr.dataset.rowAmount || 0));
+  const roundOff = Math.round(gross) - gross;
+  const net = gross + roundOff;
+
+  document.getElementById('grossTotal').innerText = money(gross);
+  document.getElementById('roundOff').innerText = money(roundOff);
+  document.getElementById('netAmount').innerText = money(net);
+
+  // 🧩 Generate Payment QR
+  generatePaymentQR(net);
+
+
+}
+
+
+function renumber(){ Array.from(itemsBody.children).forEach((tr,i)=>tr.children[0].innerText=i+1); }
+
+document.getElementById('quickCode').addEventListener('keydown',e=>{if(e.key==='Enter')quickAdd();});
+function quickAdd(){
+  const q=document.getElementById('quickCode').value.trim();
+  const qQty=parseFloat(document.getElementById('quickQty').value||1);
+  if(!q)return;
+  const f=medicines.find(m=>m.DrugCode.toLowerCase()===q.toLowerCase()||m.Name.toLowerCase().includes(q.toLowerCase()));
+  if(f){const r=addRow(f);r.querySelector('.qty').value=qQty;computeRow(r);}
+  document.getElementById('quickCode').value='';
+}
+
+function adjustQRSizeForPrint() {
+  const rows = document.querySelectorAll('#itemsBody tr').length;
+  const qrContainer = document.getElementById('qrContainer');
+  const qrCode = document.getElementById('qrCode');
+  const qrText = document.querySelector('.qrText');
+
+  if (!qrContainer || !qrCode) return;
+
+  if (rows >= 5) {
+    // Smaller version for longer bills
+    qrContainer.style.padding = '4px 8px';
+    qrContainer.style.transform = 'scale(0.7)';
+    qrContainer.style.transformOrigin = 'center';
+    qrCode.style.width = '80px';
+    qrCode.style.height = '80px';
+    qrText.style.fontSize = '10px';
+  } else {
+    // Normal size
+    qrContainer.style.padding = '10px 20px';
+    qrContainer.style.transform = 'scale(1)';
+    qrCode.style.width = '130px';
+    qrCode.style.height = '130px';
+    qrText.style.fontSize = '13px';
+  }
+}
+
+
+function printBill() {
+  document.getElementById('invoiceDate').innerText = new Date().toLocaleString();
+  // Convert editable inputs into plain readable text before printing
+  document.querySelectorAll('#itemsBody tr').forEach(tr => {
+    const sr = tr.children[0].innerText;
+    const drug = tr.querySelector('.drugCode')?.value || '';
+    const name = tr.querySelector('.productName')?.value || '';
+    const qty = tr.querySelector('.qty')?.value || '';
+    const price = tr.querySelector('.price')?.value || '';
+    const amt = tr.querySelector('.amountCell')?.innerText || '';
+
+    // Replace editable row with static content for print clarity
+    tr.innerHTML = `
+      <td>${sr}</td>
+      <td style="white-space:normal; word-wrap:break-word;">${name}</td>
+      <td class="right">${qty}</td>
+      <td class="right">${price}</td>
+      <td class="right">${amt}</td>
+      <td></td>
+    `;
+  });
+
+  window.print();
+  location.reload(); // reloads to restore editable version after printing
+}
+
+
+
+async function savePDF() {
+  const { jsPDF } = window.jspdf;
+
+  document.getElementById('invoiceDate').innerText = new Date().toLocaleString();
+
+  // Convert editable cells to static text for PDF clarity
+  document.querySelectorAll('#itemsBody tr').forEach(tr => {
+    const sr = tr.children[0].innerText;
+    const drug = tr.querySelector('.drugCode')?.value || '';
+    const name = tr.querySelector('.productName')?.value || '';
+    const qty = tr.querySelector('.qty')?.value || '';
+    const price = tr.querySelector('.price')?.value || '';
+    const amt = tr.querySelector('.amountCell')?.innerText || '';
+
+    tr.innerHTML = `
+      <td>${sr}</td>
+      <td style="white-space:normal; word-wrap:break-word;">${drug} - ${name}</td>
+      <td class="right">${qty}</td>
+      <td class="right">${price}</td>
+      <td class="right">${amt}</td>
+      <td></td>
+    `;
+  });
+
+  const bill = document.querySelector('.page');
+
+  // Wait a bit to ensure layout is fully painted
+  await new Promise(r => setTimeout(r, 300));
+
+  const canvas = await html2canvas(bill, {
+    scale: 2,
+    backgroundColor: '#fff',
+    useCORS: true,
+    windowWidth: bill.scrollWidth,
+    windowHeight: bill.scrollHeight,
+  });
+
+  const imgData = canvas.toDataURL('image/png');
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+
+  const pdfWidth = pdf.internal.pageSize.getWidth();
+  const pdfHeight = pdf.internal.pageSize.getHeight();
+
+  const imgWidth = pdfWidth;
+  const imgHeight = (canvas.height * pdfWidth) / canvas.width;
+
+  let heightLeft = imgHeight;
+  let position = 0;
+
+  // Add first page
+  pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+  heightLeft -= pdfHeight;
+
+  // Add extra pages for overflow
+  while (heightLeft > 0) {
+    position = heightLeft - imgHeight;
+    pdf.addPage();
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pdfHeight;
+  }
+
+  const invoiceNo = document.getElementById('invoiceNo').innerText;
+  const dateStr = new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
+  pdf.save(`${dateStr}_${invoiceNo}.pdf`);
+  
+
+  location.reload();
+}
+
+async function saveBill() {
+  const invoiceNo = document.getElementById('invoiceNo').innerText || 'INV';
+  const dateStr = new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
+  const fileName = `${dateStr}_${invoiceNo}.pdf`;
+
+  const page = document.querySelector('.page');
+
+  // 1️⃣ Backup all editable fields
+  const editableFields = page.querySelectorAll('input, textarea');
+  const backup = [];
+
+  editableFields.forEach(el => {
+    backup.push({ el, value: el.value });
+    // Replace input with static text
+    const span = document.createElement('span');
+    span.className = 'pdf-static-text';
+    span.style.whiteSpace = 'pre-wrap'; // keep line breaks
+    span.textContent = el.value;
+    el.style.display = 'none';
+    el.parentNode.appendChild(span);
+  });
+
+  // 2️⃣ Generate PDF
+  const filePath = await window.electronAPI.savePDF(fileName);
+
+  // 3️⃣ Restore editable fields
+  editableFields.forEach((el, i) => {
+    el.style.display = '';
+    const span = page.querySelectorAll('.pdf-static-text')[i];
+    if (span) span.remove();
+  });
+
+  if (filePath) {
+    alert('PDF saved at:\n' + filePath);
+  } else {
+    alert('Failed to save PDF');
+  }
+}
+
+function saveToSQL() {
+
+// Build items array from table rows
+let items = [];
+document.querySelectorAll('#itemsBody tr').forEach(tr => {
+    items.push({
+        drugcode: tr.querySelector('.drugCode')?.value || "",
+        name: tr.querySelector('.productName')?.value || "",
+        qty: tr.querySelector('.qty')?.value || 0,
+        price: tr.querySelector('.price')?.value || 0,
+        amount: tr.querySelector('.amountCell')?.innerText || "0"
+    });
+});
+
+// Full payload
+let payload = {
+    invoice_no: document.getElementById("invoiceNo").innerText,
+    date: document.getElementById("invoiceDate").innerText,
+    patient: document.getElementById("patientName").value,
+    phone: document.getElementById("phone").value,
+    items: items, // now exists!
+    total: parseFloat(document.getElementById("netAmount").innerText)
+};
+
+fetch("save_invoice.php", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload)
+})
+.then(res => res.text())
+.then(result => {
+    if (result === "ok") {
+        alert("Bill saved to database!");
+    } else {
+        alert("Error: " + result);
+    }
+});
+location.reload();
+}
+
+function searchPatientBill() {
+    let name = document.getElementById("searchPatient").value.trim();
+    if (!name) return alert("Enter patient name!");
+
+    fetch("load_all_invoices.php?name=" + encodeURIComponent(name))
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === "notfound") {
+            alert("No bill found for this patient!");
+            return;
+        }
+
+        // Fill invoice info
+        document.getElementById("invoiceNo").innerText = data.invoice.invoice_no;
+        document.getElementById("invoiceDate").innerText = data.invoice.date;
+        document.getElementById("patientName").value = data.invoice.patient;
+        document.getElementById("phone").value = data.invoice.phone;
+
+        // Determine items array
+        let items = data.items ?? [];
+
+        // If empty, try parsing invoice.items string
+        if ((!items || items.length === 0) && data.invoice && data.invoice.items) {
+            try {
+                items = JSON.parse(data.invoice.items);
+            } catch (e) {
+                console.error("Failed to parse invoice.items:", e);
+                items = [];
+            }
+        }
+
+        // Clear existing rows
+        itemsBody.innerHTML = "";
+
+        // Add rows
+        items.forEach(item => {
+            const r = addRow({
+                DrugCode: item.drugcode,
+                Name: item.name,
+                Price: parseFloat(item.price)
+            });
+            r.querySelector(".qty").value = parseFloat(item.qty);
+            computeRow(r);
+        });
+
+        computeTotals();
+        alert("Bill Loaded Successfully!");
+    })
+    .catch(err => {
+        console.error("Error loading invoice:", err);
+        alert("Failed to load invoice!");
+    });
+}
+
+function loadInvoiceFromSearch(billData) {
+
+let inv = billData.invoice;
+let items = billData.items;
+
+// patient details
+document.getElementById("patientName").value = inv.patient;
+document.getElementById("phone").value = inv.phone || "";
+
+// invoice details
+document.getElementById("invoiceNo").innerText = inv.invoice_no;
+document.getElementById("invoiceDate").innerText = inv.date;
+
+// clear rows
+itemsBody.innerHTML = "";
+
+// add each item to table
+items.forEach(it => {
+    let row = addRow({});  // <-- Creates your row correctly
+
+    row.querySelector(".drugCode").value = it.drugcode;
+    let nameBox = row.querySelector(".productName");
+nameBox.value = it.name;
+nameBox.textContent = it.name;   // fallback for textarea rendering
+nameBox.innerHTML = it.name;     // extra fallback
+
+    row.querySelector(".qty").value = it.qty;
+    row.querySelector(".price").value = it.price;
+
+    computeRow(row);
+});
+
+computeTotals();
+}
+
+
+
+// ================================
+// LOAD SAVED INVOICE FROM SEARCH PAGE
+// ================================
+window.onload = function () {
+    let saved = localStorage.getItem("selectedInvoice");
+    if (!saved) return;  // no saved bill
+
+    let bill = JSON.parse(saved);
+
+    console.log("Loaded bill:", bill);
+
+    // Fill header fields
+    document.getElementById("invoiceNo").innerText = bill.invoice.invoice_no;
+    document.getElementById("invoiceDate").innerText = bill.invoice.date;
+    document.getElementById("patientName").value = bill.invoice.patient;
+    document.getElementById("phone").value = bill.invoice.phone;
+
+    // Clear any default rows
+    itemsBody.innerHTML = "";
+
+    // Fill items
+    bill.items.forEach((item) => {
+        let row = addRow({
+            DrugCode: item.drugCode,
+            Name: item.productName,
+            Price: item.price
+        });
+
+        row.querySelector(".qty").value = item.qty;
+        row.querySelector(".price").value = item.price;
+        computeRow(row);
+    });
+
+    computeTotals();
+};
+
+
+
+
+
+</script>
+</body>
+</html>

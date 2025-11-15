@@ -1,0 +1,17 @@
+{
+  "name": "my-electron-app",
+  "version": "1.0.0",
+  "description": "A sample Electron app built from HTML",
+  "main": "main.js",
+  "author": "Your Name or Company",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^34.5.8"
+  },
+  "dependencies": {
+    "jspdf": "^3.0.3"
+  }
+}

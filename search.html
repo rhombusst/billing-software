@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Search Patient Bills</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background:#f7f9fb; }
+    h2 { margin-top:0; }
+    .controls { display:flex; gap:8px; align-items:center; }
+    input[type="text"] { padding:8px; width:320px; border:1px solid #ccc; border-radius:6px; }
+    button { padding:8px 12px; border-radius:6px; border:none; background:#0a5f5a; color:#fff; cursor:pointer; }
+    table { width:100%; border-collapse: collapse; margin-top:18px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    th, td { padding:10px; border:1px solid #e2e8f0; text-align:left; font-size:14px; }
+    th { background:#f1f5f9; font-weight:700; }
+    .no-results { margin-top:18px; color:#555; }
+    .view-btn { background:#2563eb; padding:6px 10px; border-radius:6px; color:#fff; border:none; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <h2>🔍 Search Patient Bills</h2>
+  <div class="controls">
+    <input id="nameSearch" type="text" placeholder="Enter patient name" />
+    <button id="searchBtn">Search</button>
+  </div>
+
+  <div id="resultContainer"></div>
+
+  <script>
+    // Global store for fetched bills so view buttons can reference them
+    window.allBills = [];
+
+    const searchBtn = document.getElementById('searchBtn');
+    const nameInput = document.getElementById('nameSearch');
+    const resultContainer = document.getElementById('resultContainer');
+
+    // Search when clicking the button or pressing Enter
+    searchBtn.addEventListener('click', () => doSearch());
+    nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
+
+    function doSearch() {
+      const name = nameInput.value.trim();
+      if (!name) {
+        alert('Please enter patient name');
+        return;
+      }
+
+      resultContainer.innerHTML = '<p class="no-results">Searching...</p>';
+
+      fetch('load_all_invoices.php?name=' + encodeURIComponent(name))
+        .then(res => res.json())
+        .then(resp => {
+          // Clear previous
+          resultContainer.innerHTML = '';
+          window.allBills = [];
+
+          if (!resp || resp.status === 'empty') {
+            resultContainer.innerHTML = '<p class="no-results">Please provide a name.</p>';
+            return;
+          }
+
+          if (resp.status === 'notfound' || !resp.bills || resp.bills.length === 0) {
+            resultContainer.innerHTML = '<p class="no-results">No bills found for "' + escapeHtml(name) + '".</p>';
+            return;
+          }
+
+          // Save bills globally
+          window.allBills = resp.bills;
+
+          // Build a table
+          const table = document.createElement('table');
+          table.innerHTML = `
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Invoice No</th>
+                <th>Date</th>
+                <th>Patient</th>
+                <th>Total (₹)</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="billsBody"></tbody>
+          `;
+          resultContainer.appendChild(table);
+
+          const tbody = table.querySelector('#billsBody');
+
+          resp.bills.forEach((b, i) => {
+            const tr = document.createElement('tr');
+
+            // invoice may be nested as b.invoice
+            const inv = b.invoice || b;
+
+            tr.innerHTML = `
+              <td>${i+1}</td>
+              <td>${escapeHtml(inv.invoice_no || '')}</td>
+              <td>${escapeHtml(inv.date || '')}</td>
+              <td>${escapeHtml(inv.patient || '')}</td>
+              <td>${escapeHtml(inv.total || '0')}</td>
+              <td><button class="view-btn" data-index="${i}">View Details</button></td>
+            `;
+            tbody.appendChild(tr);
+          });
+
+          // Also show details inline when row clicked (optional)
+        })
+        .catch(err => {
+          console.error('Search error:', err);
+          resultContainer.innerHTML = '<p class="no-results">Failed to search. Check console for details.</p>';
+        });
+    }
+
+    // Event delegation for view buttons
+    resultContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('.view-btn');
+      if (!btn) return;
+      const idx = parseInt(btn.getAttribute('data-index'), 10);
+      if (isNaN(idx)) return console.warn('Invalid index on button');
+
+      const bill = window.allBills[idx];
+      if (!bill) return alert('Selected bill not found');
+
+      // Save the selected bill and go to invoice page
+      localStorage.setItem('selectedInvoice', JSON.stringify(bill));
+      // change the location to your invoice page - currently using index.html
+      window.location.href = 'searchbill.html';
+    });
+
+    // small utility to escape HTML in text content
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Optional: prefill with last searched name
+    (function prefill() {
+      const params = new URLSearchParams(location.search);
+      const q = params.get('name') || '';
+      if (q) {
+        nameInput.value = q;
+        doSearch();
+      }
+    })();
+  </script>
+</body>
+</html>
